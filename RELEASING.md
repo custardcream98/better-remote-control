@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- `NPM_TOKEN` secret configured in GitHub repo Settings → Secrets and variables → Actions
+- npm Trusted Publishing configured for this repo: npmjs.com → package Settings → Trusted Publisher → GitHub Actions, workflow `release.yml` (no token or secret needed)
 
 ## How to Release
 

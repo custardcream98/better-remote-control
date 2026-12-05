@@ -66,6 +66,9 @@ jobs:
   publish:
     needs: package
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC)
     steps:
       - uses: actions/checkout@v6
 
@@ -81,6 +84,6 @@ jobs:
       - run: cd client && pnpm install
       - run: pnpm run build
 
+      # Trusted Publishing은 npm 11.5.1 이상이 필요 (토큰 없이 OIDC로 인증)
+      - run: npm install -g npm@latest
       - run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

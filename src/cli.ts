@@ -92,7 +92,15 @@ async function main() {
   }
 
   // Start server
-  createServer({ port, password, shell, defaultCwd, defaultCommand });
+  createServer({
+    port,
+    password,
+    shell,
+    defaultCwd,
+    defaultCommand,
+    // 터널 모드에서만 CF-Connecting-IP를 클라이언트 식별에 사용
+    trustProxyHeader: !noTunnel,
+  });
 
   // Register caffeinate cleanup (regardless of tunnel)
   const cleanupCaffeinate = () => caffeinateProc?.kill();

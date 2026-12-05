@@ -10,10 +10,11 @@ import { WebSocketServer, WebSocket } from "ws";
 
 import {
   authMiddleware,
-  verifyWsToken,
-  hashPassword,
+  clientKey,
+  createRateLimiter,
+  createSessionStore,
   verifyPassword,
-  checkRateLimit,
+  verifyWsToken,
 } from "./auth.js";
 
 import type { IPty } from "node-pty";
@@ -37,6 +38,8 @@ export interface ServerOptions {
   shell: string;
   defaultCwd: string;
   defaultCommand: string;
+  /** Cloudflare Tunnel 뒤에서 실행 중일 때만 true (CF-Connecting-IP 신뢰 여부) */
+  trustProxyHeader?: boolean;
 }
 
 /** Remove undefined values from env */
@@ -69,8 +72,19 @@ function requireSessionId(msg: Record<string, unknown>): string | null {
   return msg.sessionId;
 }
 
-export function createServer({ port, password, shell, defaultCwd, defaultCommand }: ServerOptions) {
+export function createServer({
+  port,
+  password,
+  shell,
+  defaultCwd,
+  defaultCommand,
+  trustProxyHeader = false,
+}: ServerOptions) {
   const app = express();
+
+  // 로그인 세션(랜덤 토큰)과 로그인 실패 rate limiter
+  const authSessions = createSessionStore();
+  const loginLimiter = createRateLimiter();
 
   // Register image upload before body parser (to prevent stream consumption)
   const UPLOAD_DIR = path.join(os.homedir(), ".brc", "uploads");
@@ -95,7 +109,7 @@ export function createServer({ port, password, shell, defaultCwd, defaultCommand
     try {
       // Auth check (can't use authMiddleware since this is before body parser)
       const cookie = req.headers.cookie ?? "";
-      if (!verifyWsToken(cookie, password)) {
+      if (!verifyWsToken(cookie, authSessions)) {
         res.status(401).json({ error: "unauthorized" });
         return;
       }
@@ -279,33 +293,41 @@ export function createServer({ port, password, shell, defaultCwd, defaultCommand
 
   // Login API (rate limit + CSRF + timing-safe)
   app.post("/api/login", (req, res) => {
-    const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
-    if (!checkRateLimit(ip)) {
+    const client = clientKey(
+      req.socket.remoteAddress,
+      req.headers["cf-connecting-ip"],
+      trustProxyHeader,
+    );
+
+    // 실패 한도를 넘긴 클라이언트만 차단 (다른 클라이언트에는 영향 없음)
+    if (loginLimiter.isBlocked(client)) {
       res.status(429).json({ error: "too many attempts, try again later" });
       return;
     }
 
-    const { password: inputPw, csrf } = req.body as { password?: string; csrf?: string };
+    const { password: inputPw, csrf } = (req.body ?? {}) as { password?: unknown; csrf?: unknown };
 
-    // CSRF verification
-    if (!csrf || !csrfTokens.has(csrf)) {
+    // CSRF verification (비밀번호를 검사하지 않으므로 실패로 세지 않음)
+    if (typeof csrf !== "string" || !csrfTokens.has(csrf)) {
       res.status(403).json({ error: "invalid request" });
       return;
     }
     csrfTokens.delete(csrf);
 
-    if (inputPw && verifyPassword(inputPw, password)) {
-      const token = hashPassword(password);
+    if (typeof inputPw === "string" && inputPw && verifyPassword(inputPw, password)) {
+      loginLimiter.reset(client);
       const isSecure = req.secure || req.headers["x-forwarded-proto"] === "https";
-      res.setHeader("Set-Cookie", makeCookie(token, isSecure));
+      res.setHeader("Set-Cookie", makeCookie(authSessions.issue(), isSecure));
       res.json({ ok: true });
     } else {
+      // 틀린 비밀번호만 한도에 포함
+      loginLimiter.recordFailure(client);
       res.status(401).json({ error: "wrong password" });
     }
   });
 
   // Auth middleware
-  app.use(authMiddleware(password));
+  app.use(authMiddleware(authSessions));
 
   // Config API
   app.get("/api/config", (_req, res) => {
@@ -371,7 +393,7 @@ export function createServer({ port, password, shell, defaultCwd, defaultCommand
   const wss = new WebSocketServer({ server, path: "/ws" });
 
   wss.on("connection", (ws, req) => {
-    if (!verifyWsToken(req.headers.cookie, password)) {
+    if (!verifyWsToken(req.headers.cookie, authSessions)) {
       ws.close(4001, "Unauthorized");
       return;
     }

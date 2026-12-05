@@ -117,7 +117,7 @@ pnpm run build && pnpm start
 
 ### 보안
 
-비밀번호 인증, 속도 제한 (5회 / 60초), CSRF 보호, timing-safe 비교. 인증 토큰은 `HttpOnly` + `SameSite=Strict` 쿠키로 관리됩니다.
+비밀번호 인증, 클라이언트별 속도 제한 (실패 5회 / 60초), CSRF 보호, timing-safe 비교. 세션 토큰은 로그인마다 랜덤으로 발급되고 24시간 뒤 만료되며, `HttpOnly` + `SameSite=Strict` 쿠키로 관리됩니다.
 
 ## 사용법
 

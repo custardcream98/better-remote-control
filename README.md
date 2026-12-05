@@ -117,7 +117,7 @@ Lost connection? brc automatically reconnects and restores your full terminal hi
 
 ### Secure by Default
 
-Password authentication with rate limiting (5 attempts / 60s), CSRF protection, and timing-safe comparison. Auth tokens are `HttpOnly` + `SameSite=Strict`.
+Password authentication with per-client rate limiting (5 failed attempts / 60s), CSRF protection, and timing-safe comparison. Session tokens are random per login, expire after 24 hours, and are stored in `HttpOnly` + `SameSite=Strict` cookies.
 
 ## Usage
 

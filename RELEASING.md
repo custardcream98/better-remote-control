@@ -19,7 +19,16 @@ GitHub Actions (`.github/workflows/release.yml`) will automatically:
 
 1. **Build** standalone tarballs for 4 platforms (macOS arm64/x64, Linux x64, Windows x64)
 2. **Create GitHub Release** with the tarballs attached and auto-generated release notes
-3. **Publish to npm** as `better-remote-control`
+3. **Stage on npm** as `better-remote-control` (not yet published)
+
+Then approve the staged version to actually publish it (requires 2FA):
+
+```bash
+npm stage list better-remote-control
+npm stage approve <stage-id>
+```
+
+or approve it from the package page on npmjs.com.
 
 ## What Gets Published
 

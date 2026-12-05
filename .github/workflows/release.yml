@@ -86,4 +86,5 @@ jobs:
 
       # Trusted Publishing은 npm 11.5.1 이상이 필요 (토큰 없이 OIDC로 인증)
       - run: npm install -g npm@latest
-      - run: npm publish --access public
+      # 스테이징만 수행 — 실제 배포는 메인테이너가 npm에서 2FA로 승인해야 완료됨
+      - run: npm stage publish . --access public

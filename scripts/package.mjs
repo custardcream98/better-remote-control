@@ -154,9 +154,9 @@ const archivePath = path.join(tmpDir, `node.${nodeArchiveExt}`);
 execSync(`curl -fsSL -o "${archivePath}" "${nodeUrl}"`, { stdio: "inherit" });
 
 if (isWindows) {
-  execSync(
-    `powershell -Command "Expand-Archive -Path '${archivePath}' -DestinationPath '${tmpDir}'"`,
-  );
+  // Windows 내장 bsdtar는 zip도 풀 수 있다 (Expand-Archive는 러너 이미지에 따라 실패함)
+  const winTar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  execSync(`"${winTar}" -xf "${archivePath}" -C "${tmpDir}"`, { stdio: "inherit" });
   fs.copyFileSync(
     path.join(tmpDir, nodeArchiveName, "node.exe"),
     path.join(stageDir, "bin", "node.exe"),
